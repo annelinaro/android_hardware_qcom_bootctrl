@@ -592,7 +592,9 @@ int set_active_boot_slot(unsigned slot)
 		if (is_ufs && (!strncmp(ptn_list[i],PTN_XBL,strlen(ptn_list[i]))
 		    || !strncmp(ptn_list[i],PTN_XBL_CFG,strlen(ptn_list[i]))
                     || !strncmp(ptn_list[i],PTN_MULTIIMGOEM,strlen(ptn_list[i]))
-                    || !strncmp(ptn_list[i],PTN_MULTIIMGQTI,strlen(ptn_list[i]))))
+                    || !strncmp(ptn_list[i],PTN_MULTIIMGQTI,strlen(ptn_list[i]))
+                    || !strncmp(ptn_list[i],PTN_SHRM,strlen(ptn_list[i]))
+                    || !strncmp(ptn_list[i],PTN_XBL_RAMDUMP,strlen(ptn_list[i]))))
 				continue;
 		//The partition list will be the list of _a partitions
 		string cur_ptn = ptn_list[i];
