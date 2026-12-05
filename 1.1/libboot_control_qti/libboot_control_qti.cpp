@@ -291,6 +291,8 @@ static int boot_ctl_set_active_slot_for_partitions(vector<string> part_list,
 {
 	char buf[PATH_MAX] = {0};
 	struct gpt_disk *disk = NULL;
+	struct gpt_disk *diskB = NULL;
+	bool pentryB_on_diskB = false;
 	char slotA[MAX_GPT_NAME_SIZE + 1] = {0};
 	char slotB[MAX_GPT_NAME_SIZE + 1] = {0};
 	char active_guid[TYPE_GUID_SIZE + 1] = {0};
@@ -346,15 +348,26 @@ static int boot_ctl_set_active_slot_for_partitions(vector<string> part_list,
 		pentryA_bak = gpt_disk_get_pentry(disk, slotA, SECONDARY_GPT);
 		pentryB = gpt_disk_get_pentry(disk, slotB, PRIMARY_GPT);
 		pentryB_bak = gpt_disk_get_pentry(disk, slotB, SECONDARY_GPT);
-		if ( !pentryA || !pentryA_bak || !pentryB || !pentryB_bak) {
-			if (pentryA && pentryA_bak) {
-				ALOGW("Slot pentries for %s not found on this disk, skipping.",
-						prefix.c_str());
-				continue;
-			}
+		pentryB_on_diskB = false;
+		if (!pentryA || !pentryA_bak) {
 			ALOGE("Slot pentries for %s not found.",
 					prefix.c_str());
 			goto error;
+		}
+		if (!pentryB || !pentryB_bak) {
+			if (!diskB) {
+				diskB = boot_ctl_get_disk_info(slotB);
+				if (!diskB)
+					goto error;
+			}
+			pentryB = gpt_disk_get_pentry(diskB, slotB, PRIMARY_GPT);
+			pentryB_bak = gpt_disk_get_pentry(diskB, slotB, SECONDARY_GPT);
+			if (!pentryB || !pentryB_bak) {
+				ALOGE("Slot pentries for %s not found.",
+					prefix.c_str());
+				goto error;
+			}
+			pentryB_on_diskB = true;
 		}
 		memset(active_guid, '\0', sizeof(active_guid));
 		memset(inactive_guid, '\0', sizeof(inactive_guid));
@@ -408,6 +421,13 @@ static int boot_ctl_set_active_slot_for_partitions(vector<string> part_list,
 				goto error;
 			}
 		}
+		if (pentryB_on_diskB && diskB) {
+			if (gpt_disk_update_crc(diskB) != 0) {
+				ALOGE("%s: Failed to update gpt_disk crc",
+						__func__);
+				goto error;
+			}
+		}
 	}
 	//write updated content to disk
 	if (disk) {
@@ -416,12 +436,23 @@ static int boot_ctl_set_active_slot_for_partitions(vector<string> part_list,
 			goto error;
 		}
 		gpt_disk_free(disk);
+		disk = NULL;
+	}
+	if (diskB) {
+		if (gpt_disk_commit(diskB)) {
+			ALOGE("Failed to commit disk entry");
+			goto error;
+		}
+		gpt_disk_free(diskB);
+		diskB = NULL;
 	}
 	return 0;
 
 error:
 	if (disk)
 		gpt_disk_free(disk);
+	if (diskB)
+		gpt_disk_free(diskB);
 	return -1;
 }
 
@@ -595,9 +626,7 @@ int set_active_boot_slot(unsigned slot)
 		if (is_ufs && (!strncmp(ptn_list[i],PTN_XBL,strlen(ptn_list[i]))
 		    || !strncmp(ptn_list[i],PTN_XBL_CFG,strlen(ptn_list[i]))
                     || !strncmp(ptn_list[i],PTN_MULTIIMGOEM,strlen(ptn_list[i]))
-                    || !strncmp(ptn_list[i],PTN_MULTIIMGQTI,strlen(ptn_list[i]))
-                    || !strncmp(ptn_list[i],PTN_SHRM,strlen(ptn_list[i]))
-                    || !strncmp(ptn_list[i],PTN_XBL_RAMDUMP,strlen(ptn_list[i]))))
+                    || !strncmp(ptn_list[i],PTN_MULTIIMGQTI,strlen(ptn_list[i]))))
 				continue;
 		//The partition list will be the list of _a partitions
 		string cur_ptn = ptn_list[i];
