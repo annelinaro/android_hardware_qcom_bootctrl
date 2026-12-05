@@ -347,8 +347,11 @@ static int boot_ctl_set_active_slot_for_partitions(vector<string> part_list,
 		pentryB = gpt_disk_get_pentry(disk, slotB, PRIMARY_GPT);
 		pentryB_bak = gpt_disk_get_pentry(disk, slotB, SECONDARY_GPT);
 		if ( !pentryA || !pentryA_bak || !pentryB || !pentryB_bak) {
-			//None of these should be NULL since we have already
-			//checked for A & B versions earlier.
+			if (pentryA && pentryA_bak) {
+				ALOGW("Slot pentries for %s not found on this disk, skipping.",
+						prefix.c_str());
+				continue;
+			}
 			ALOGE("Slot pentries for %s not found.",
 					prefix.c_str());
 			goto error;
